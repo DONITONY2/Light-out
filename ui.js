@@ -178,6 +178,9 @@
     adPending: false,
     started: false,
     coachTimer: null,
+    hintedTile: null,
+    winning: false,
+    winTimer: null,
     progress: null,
   };
 
@@ -371,12 +374,14 @@
     const tiles = $('board').children;
     for (let i = 0; i < tiles.length; i++) {
       const lit = state.board[i] === 1;
+      const hinted = i === state.hintedTile;
       tiles[i].classList.toggle('lit', lit);
+      tiles[i].classList.toggle('hint-target', hinted);
       const row = Math.floor(i / state.size) + 1;
       const col = (i % state.size) + 1;
       tiles[i].setAttribute(
         'aria-label',
-        'Row ' + row + ' column ' + col + ', ' + (lit ? 'lit' : 'dark')
+        'Row ' + row + ' column ' + col + ', ' + (lit ? 'lit' : 'dark') + (hinted ? ', hinted' : '')
       );
     }
     (flipIndices || []).forEach(function (index) {
@@ -413,7 +418,7 @@
     $('hud-level').textContent = 'Level ' + state.level + '/' + Progress.MAX_LEVEL;
     $('hud-moves').textContent = String(state.moves);
     $('hint-count').textContent = String(state.hintsLeft);
-    $('btn-hint').disabled = state.hintsLeft === 0;
+    $('btn-hint').disabled = state.hintsLeft === 0 || state.hintedTile !== null;
     updateTimerDisplay();
   }
 
@@ -475,6 +480,21 @@
     state.runningSince = 0;
     state.started = false;
     state.busy = false;
+    state.hintedTile = null;
+    state.winning = false;
+    $('btn-undo').disabled = false;
+    $('btn-pause').disabled = false;
+    $('board').removeAttribute('aria-busy');
+    if (state.winTimer) {
+      window.clearTimeout(state.winTimer);
+      state.winTimer = null;
+    }
+    const burst = $('star-burst');
+    if (burst) {
+      burst.hidden = true;
+      burst.textContent = '';
+      burst.classList.remove('static');
+    }
 
     hideCoachBanner();
     clearTeachingPulse();
@@ -504,17 +524,11 @@
     poki.gameplayStart();
   }
 
-  function lockInput(ms) {
-    state.busy = true;
-    window.setTimeout(function () {
-      if (!state.adPending) state.busy = false;
-    }, ms);
-  }
-
   function onTileClick(index) {
     if (state.screen !== 'game' || state.busy) return;
     beginPlay();
     hideCoachBanner();
+    state.hintedTile = null;
     state.history.push({ board: E.cloneBoard(state.board), moves: state.moves });
     state.board = E.applyMove(state.board, state.size, index);
     state.moves += 1;
@@ -527,35 +541,36 @@
   }
 
   function onHint() {
-    if (state.screen !== 'game' || state.busy || state.hintsLeft <= 0) return;
+    if (state.screen !== 'game' || state.busy || state.hintsLeft <= 0 || state.hintedTile !== null) return;
     updateSolution();
     if (state.solution.length === 0) return;
     beginPlay();
     hideCoachBanner();
-    const move = state.solution[0];
+
     state.hintsLeft -= 1;
     state.hintsUsed += 1;
-    state.history.push({ board: E.cloneBoard(state.board), moves: state.moves });
-    state.board = E.applyMove(state.board, state.size, move);
-    state.moves += 1;
-    lockInput(180);
+    state.hintedTile = state.solution[0];
     sound.hint();
-    renderBoard(E.affected(state.size, move));
-
-    const tile = $('board').children[move];
-    tile.classList.add('hint-pulse');
-    window.setTimeout(function () { tile.classList.remove('hint-pulse'); }, 1900);
-
-    updateSolution();
+    renderBoard();
     updateHUD();
-    pulseOptimal();
-    checkWin();
+
+    const row = Math.floor(state.hintedTile / state.size) + 1;
+    const col = (state.hintedTile % state.size) + 1;
+    $('live-status').textContent = 'Hint: tap row ' + row + ' column ' + col + '.';
   }
 
   function onUndo() {
     if (state.screen !== 'game' || state.busy) return;
+    const hadHint = state.hintedTile !== null;
+    state.hintedTile = null;
     const previous = state.history.pop();
-    if (!previous) return;
+    if (!previous) {
+      if (hadHint) {
+        renderBoard();
+        updateHUD();
+      }
+      return;
+    }
     state.board = previous.board;
     state.moves = previous.moves;
     updateSolution();
@@ -576,11 +591,63 @@
     container.setAttribute('aria-label', stars + ' of 3 stars');
   }
 
+  function prefersReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (error) {
+      return true;
+    }
+  }
+
+  function spawnStarBurst(staticMode) {
+    const burst = $('star-burst');
+    if (!burst) return;
+    burst.textContent = '';
+    burst.classList.toggle('static', Boolean(staticMode));
+    const rect = $('board').getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    burst.style.setProperty('--cx', centerX + 'px');
+    burst.style.setProperty('--cy', centerY + 'px');
+    for (let i = 0; i < 24; i++) {
+      const star = document.createElement('span');
+      star.className = 'burst-star';
+      star.textContent = '★';
+      const angle = (Math.PI * 2 * i) / 24 + Math.random() * 0.4;
+      const distance = 120 + Math.random() * 180;
+      star.style.setProperty('--x', centerX + 'px');
+      star.style.setProperty('--y', centerY + 'px');
+      star.style.setProperty('--dx', (Math.cos(angle) * distance).toFixed(0) + 'px');
+      star.style.setProperty('--dy', (Math.sin(angle) * distance - 60).toFixed(0) + 'px');
+      star.style.setProperty('--rot', (Math.random() * 360 - 180).toFixed(0) + 'deg');
+      star.style.setProperty('--scale', (0.8 + Math.random() * 1.1).toFixed(2));
+      star.style.setProperty('--size', (20 + Math.random() * 26).toFixed(0) + 'px');
+      star.style.setProperty('--delay', (Math.random() * 0.05).toFixed(2) + 's');
+      burst.appendChild(star);
+    }
+    burst.hidden = false;
+  }
+
+  function revealWin(message) {
+    const burst = $('star-burst');
+    if (burst) {
+      burst.hidden = true;
+      burst.textContent = '';
+      burst.classList.remove('static');
+    }
+    showScreen('won');
+    ($('btn-next-level').hidden ? $('btn-levels-from-won') : $('btn-next-level')).focus();
+    $('live-status').textContent = message;
+  }
+
   function checkWin() {
     if (!E.isSolved(state.board, state.goal, state.size)) return;
+    if (state.winning) return;
 
     stopTimer();
-    state.busy = false;
+    state.busy = true;
+    state.winning = true;
+    state.hintedTile = null;
     hideCoachBanner();
     clearTeachingPulse();
 
@@ -616,15 +683,26 @@
     }
 
     $('btn-next-level').hidden = complete;
+    $('btn-hint').disabled = true;
+    $('btn-undo').disabled = true;
+    $('btn-pause').disabled = true;
+    $('board').setAttribute('aria-busy', 'true');
     poki.gameplayStop();
     sound.win();
-    showScreen('won');
-    ($('btn-next-level').hidden ? $('btn-levels-from-won') : $('btn-next-level')).focus();
 
-    $('live-status').textContent =
+    const message =
       'Level ' + state.level + ' solved with ' + result.stars + ' ' + starWord(result.stars) + '.' +
       (result.newlyUnlocked ? ' Level ' + result.newlyUnlocked + ' unlocked.' : '') +
       (complete ? ' Campaign complete!' : '');
+
+    const reduced = prefersReducedMotion();
+    spawnStarBurst(reduced);
+    state.winTimer = window.setTimeout(function () {
+      state.winTimer = null;
+      state.winning = false;
+      state.busy = false;
+      revealWin(message);
+    }, reduced ? 600 : 1100);
   }
 
   function setDialogDisabled(disabled) {
@@ -662,8 +740,13 @@
   }
 
   function pauseGame(force) {
-    if (state.screen !== 'game') return;
+    if (state.screen !== 'game' || state.winning) return;
     if (state.busy && force !== true) return;
+    if (state.hintedTile !== null) {
+      state.hintedTile = null;
+      renderBoard();
+      updateHUD();
+    }
     stopTimer();
     poki.gameplayStop();
     showScreen('paused');
