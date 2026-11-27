@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Glow Out — solve 25 neon light puzzles in every board size.">
+<title>Glow Out</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <button id="sound-toggle" class="icon-btn sound-fixed" aria-label="Sound" aria-pressed="true" type="button">Sound: On</button>
+  <p id="live-status" class="sr-only" aria-live="polite"></p>
+
+  <section id="screen-menu" class="screen">
+    <header class="brand">
+      <h1>GLOW<span>OUT</span></h1>
+      <p class="tagline">Match the pattern. Solve all 25.</p>
+    </header>
+    <div class="mode-list">
+      <button class="mode-card" data-size="4" type="button">
+        <span class="mode-name">4×4 · Classic</span>
+        <span class="mode-progress" data-progress="4">★ 0/75 · 0/25 cleared</span>
+        <span class="mode-sub">A quick warm-up</span>
+      </button>
+      <button class="mode-card" data-size="5" type="button">
+        <span class="mode-name">5×5 · Challenge</span>
+        <span class="mode-progress" data-progress="5">★ 0/75 · 0/25 cleared</span>
+        <span class="mode-sub">More tiles, more thinking</span>
+      </button>
+    </div>
+    <p class="howto">Tap a tile to flip it and its four neighbours. Match the Target pattern to win.</p>
+  </section>
+
+  <section id="screen-levels" class="screen" hidden>
+    <div class="levels-wrap">
+      <header class="levels-header">
+        <button id="btn-levels-back" class="icon-btn" type="button">Back</button>
+        <h2 id="levels-title">4×4 · Classic</h2>
+        <span id="levels-stars" class="levels-stars">★ 0/75</span>
+      </header>
+      <div id="level-grid" class="level-grid" role="group" aria-label="Level select"></div>
+    </div>
+  </section>
+
+  <section id="screen-game" class="screen" hidden>
+    <div class="game-layout">
+      <div class="board-panel">
+        <div class="hud">
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause">Pause</button>
+          <span id="hud-mode" class="hud-mode">4×4</span>
+          <span id="hud-level" class="hud-level">Level 1/25</span>
+          <span class="hud-stat">Time <span id="hud-time">0.0</span>s</span>
+          <span class="hud-stat">Moves <span id="hud-moves">0</span></span>
+        </div>
+        <div id="board" class="board" role="group" aria-label="Puzzle board"></div>
+      </div>
+      <aside class="side-panel">
+        <p id="coach" class="coach" role="status" aria-live="polite" hidden></p>
+        <div class="goal-wrap">
+          <span class="label">Target</span>
+          <div id="goal" class="goal" role="img" aria-label="Target pattern"></div>
+        </div>
+        <div class="actions">
+          <button id="btn-hint" class="action-btn" type="button">Hint <span id="hint-count">3</span></button>
+          <button id="btn-undo" class="action-btn" type="button">Undo</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="screen-paused" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="paused-title" hidden>
+    <div class="dialog">
+      <h2 id="paused-title">Paused</h2>
+      <button id="btn-resume" class="primary" type="button">Resume</button>
+      <button id="btn-restart" class="secondary" type="button">Restart level</button>
+      <button id="btn-levels-from-pause" class="secondary" type="button">Level select</button>
+    </div>
+  </section>
+
+  <section id="screen-won" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="won-title" hidden>
+    <div class="dialog">
+      <h2 id="won-title">Solved!</h2>
+      <div id="result-stars" class="result-stars" role="img" aria-label="Stars"></div>
+      <p class="result-line">Time <strong id="result-time">0.0s</strong></p>
+      <p class="result-line">Moves <strong id="result-moves">0</strong></p>
+      <p class="result-line">Hints <strong id="result-hints">0</strong></p>
+      <p id="result-best" class="result-best"></p>
+      <p id="result-badges" class="badges"></p>
+      <button id="btn-next-level" class="primary" type="button">Next level</button>
+      <button id="btn-replay" class="secondary" type="button">Replay</button>
+      <button id="btn-levels-from-won" class="secondary" type="button">Level select</button>
+    </div>
+  </section>
+</div>
+
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
+<script src="game.js"></script>
+<script src="levels.js"></script>
+<script src="progress.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
